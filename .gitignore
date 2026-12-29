@@ -19,8 +19,10 @@ Thumbs.db
 
 # Capacitor web bundle & APK artifacts
 www/
-build-apk/
+build-apk/*
+!build-apk/Todo.apk
 *.apk
+!build-apk/Todo.apk
 
 # Gradle / Android SDK caches
 .gradle/
