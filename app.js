@@ -149,30 +149,44 @@
     return date;
   }
 
+  // Dates are always displayed as DD-MM-YYYY and times in 24-hour HH:mm.
+  function formatDateDMY(dateStr) {
+    const date = parseISODate(dateStr);
+    if (!date) return dateStr;
+    const d = String(date.getDate()).padStart(2, '0');
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const y = date.getFullYear();
+    return `${d}-${m}-${y}`;
+  }
+
+  function formatTime24(value) {
+    const date = value instanceof Date ? value : new Date(value);
+    if (isNaN(date.getTime())) return '';
+    const h = String(date.getHours()).padStart(2, '0');
+    const m = String(date.getMinutes()).padStart(2, '0');
+    return `${h}:${m}`;
+  }
+
   function formatLongDate(dateStr) {
     const date = parseISODate(dateStr);
     if (!date) return dateStr;
-    return date.toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric'
-    });
+    const weekday = date.toLocaleDateString('en-GB', { weekday: 'long' });
+    return `${weekday}, ${formatDateDMY(dateStr)}`;
   }
 
   function formatShortMonth(year, month) {
     const date = new Date(year, month, 1);
-    return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    return date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   }
 
   function formatShortDate(dateStr) {
-    const date = parseISODate(dateStr);
-    if (!date) return dateStr;
-    return date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
+    return formatDateDMY(dateStr);
+  }
+
+  function getTaskMetaText(task) {
+    if (!task.done) return 'Open';
+    const time = task.completedAt ? formatTime24(task.completedAt) : '';
+    return time ? `Completed at ${time}` : 'Completed';
   }
 
   function relativeDayLabel(dateStr) {
@@ -336,8 +350,8 @@
     const percent = total === 0 ? 0 : Math.round((done / total) * 100);
 
     const rel = relativeDayLabel(selectedDate);
-    selectedDateLabel.textContent = rel === 'Today' ? 'Today' : formatShortDate(selectedDate);
-    selectedDateSub.textContent = rel === 'Today' ? formatLongDate(selectedDate) : formatLongDate(selectedDate);
+    selectedDateLabel.textContent = rel;
+    selectedDateSub.textContent = formatDateDMY(selectedDate);
 
     dayCountNum.textContent = String(total);
 
@@ -389,7 +403,7 @@
 
     const meta = document.createElement('span');
     meta.className = 'task-meta';
-    meta.textContent = task.done ? 'Completed' : 'Open';
+    meta.textContent = getTaskMetaText(task);
     content.appendChild(meta);
 
     const del = document.createElement('button');
@@ -521,8 +535,7 @@
   }
 
   function buildBarTooltip(d) {
-    const date = parseISODate(d.date);
-    const label = date ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : d.date;
+    const label = formatDateDMY(d.date);
     if (d.total === 0) return label + ': no tasks';
     if (d.open === 0) return label + ': ' + d.done + ' done';
     return label + ': ' + d.done + '/' + d.total + ' done';
@@ -626,8 +639,8 @@
     const percent = total === 0 ? 0 : Math.round((done / total) * 100);
 
     const rel = relativeDayLabel(selectedDate);
-    selectedDateLabel.textContent = rel === 'Today' ? 'Today' : formatShortDate(selectedDate);
-    selectedDateSub.textContent = formatLongDate(selectedDate);
+    selectedDateLabel.textContent = rel;
+    selectedDateSub.textContent = formatDateDMY(selectedDate);
 
     dayCountNum.textContent = String(total);
     dayCountNum.classList.remove('bump');
@@ -663,7 +676,7 @@
         void check.offsetWidth;
         check.classList.add('pop');
       }
-      if (meta) meta.textContent = updated.done ? 'Completed' : 'Open';
+      if (meta) meta.textContent = getTaskMetaText(updated);
     }
 
     renderDaySummary();
@@ -725,7 +738,7 @@
   // ---------- Export ----------
   async function exportMarkdown() {
     const md = buildMarkdownExport();
-    const stamp = toISODate(new Date());
+    const stamp = formatDateDMY(toISODate(new Date()));
     const filename = 'todo-export-' + stamp + '.md';
 
     // Native Android (Capacitor): save to Downloads folder.
@@ -804,7 +817,7 @@
     const lines = [];
     lines.push('# Todo export');
     lines.push('');
-    lines.push('- Exported: ' + formatLongDate(todayStr));
+    lines.push('- Exported: ' + formatDateDMY(todayStr) + ' at ' + formatTime24(new Date()));
     lines.push('- Total tasks: ' + total);
     lines.push('- Completed: ' + done);
     lines.push('- Open: ' + open);
@@ -837,7 +850,8 @@
         const box = task.done ? '[x]' : '[ ]';
         // sanitize newlines in task text
         const text = String(task.text || '').replace(/\s+/g, ' ').trim();
-        lines.push('- ' + box + ' ' + text);
+        const time = task.done && task.completedAt ? formatTime24(task.completedAt) : '';
+        lines.push('- ' + box + ' ' + text + (time ? ` (completed ${time})` : ''));
       });
       lines.push('');
     });

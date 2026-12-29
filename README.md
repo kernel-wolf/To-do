@@ -51,7 +51,7 @@ If you ever regenerate `android/` from scratch, run `node scripts/apply-android-
 
 ### Exporting data on Android
 
-Tapping **Export .md** writes `todo-export-YYYY-MM-DD.md` directly into your phone's **Downloads** folder (`/storage/emulated/0/Download/`) and shows a confirmation toast.
+Tapping **Export .md** writes `todo-export-DD-MM-YYYY.md` directly into your phone's **Downloads** folder (`/storage/emulated/0/Download/`) and shows a confirmation toast. Dates inside the app and export use `DD-MM-YYYY` and times use 24-hour `HH:mm`.
 
 Data is stored locally inside the app, so uninstalling the app deletes the stored todos — export first if you want a backup.
 
