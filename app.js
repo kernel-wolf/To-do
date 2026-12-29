@@ -65,6 +65,29 @@
     // keyboard navigation for calendar grid (delegation)
     calendarGrid.addEventListener('keydown', onCalendarKeydown);
 
+    // Horizontal swipe on the calendar to switch months (touch / Android)
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchTracking = false;
+
+    calendarGrid.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) { touchTracking = false; return; }
+      touchTracking = true;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    calendarGrid.addEventListener('touchend', (e) => {
+      if (!touchTracking) return;
+      touchTracking = false;
+      const touch = e.changedTouches[0];
+      const dx = touch.clientX - touchStartX;
+      const dy = touch.clientY - touchStartY;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        changeMonth(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+
     render();
   }
 
@@ -180,6 +203,11 @@
     return 't_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
   }
 
+  function cssEscape(value) {
+    if (window.CSS && typeof window.CSS.escape === 'function') return CSS.escape(value);
+    return String(value).replace(/[^a-zA-Z0-9_\-]/g, function(ch) { return '\\' + ch; });
+  }
+
   function escapeHtml(str) {
     return String(str)
       .replace(/&/g, '&amp;')
@@ -284,7 +312,7 @@
       cell.appendChild(markers);
 
       cell.addEventListener('click', () => {
-        selectDate(dateStr);
+        selectDate(dateStr, { scrollToTasks: true });
       });
 
       calendarGrid.appendChild(cell);
@@ -469,14 +497,14 @@
       }
 
       // Clicking a bar selects that day
-      wrap.addEventListener('click', () => selectDate(d.date));
+      wrap.addEventListener('click', () => selectDate(d.date, { scrollToTasks: true }));
       wrap.setAttribute('role', 'button');
       wrap.setAttribute('tabindex', '0');
       wrap.setAttribute('aria-label', tooltip + '. Click to view day.');
       wrap.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          selectDate(d.date);
+          selectDate(d.date, { scrollToTasks: true });
         }
       });
 
@@ -501,7 +529,8 @@
   }
 
   // ---------- Actions ----------
-  function selectDate(dateStr) {
+  function selectDate(dateStr, options) {
+    const opts = options || {};
     selectedDate = dateStr;
     const d = parseISODate(dateStr);
     if (d) {
@@ -509,30 +538,42 @@
       viewMonth = d.getMonth();
     }
     render();
-    // Keep focus feel natural: if selection came from calendar, focus the selected cell
-    const selectedCell = calendarGrid.querySelector('.day-cell.selected');
-    if (selectedCell && document.activeElement && calendarGrid.contains(document.activeElement)) {
-      selectedCell.focus();
+    if (opts.focusCalendar) {
+      const selectedCell = calendarGrid.querySelector('.day-cell.selected');
+      if (selectedCell) selectedCell.focus();
     }
+    if (opts.scrollToTasks && window.matchMedia('(max-width: 980px)').matches) {
+      const panel = document.querySelector('.tasks-panel');
+      if (panel) panel.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+    }
+  }
+
+  function prefersReducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function animateCalendar(direction) {
+    if (prefersReducedMotion()) return;
+    calendarGrid.classList.remove('month-enter-left', 'month-enter-right');
+    // force reflow to restart animation
+    void calendarGrid.offsetWidth;
+    calendarGrid.classList.add(direction > 0 ? 'month-enter-left' : 'month-enter-right');
   }
 
   function changeMonth(delta) {
     const d = new Date(viewYear, viewMonth + delta, 1);
     viewYear = d.getFullYear();
     viewMonth = d.getMonth();
-    // Keep selected day if it exists in new month, otherwise clamp to last day
     const selected = parseISODate(selectedDate);
     if (selected) {
       const maxDay = daysInMonth(viewYear, viewMonth);
       const day = Math.min(selected.getDate(), maxDay);
-      // only adjust selection if we navigated away from its month
       if (selected.getFullYear() !== viewYear || selected.getMonth() !== viewMonth) {
-        // don't forcibly change selectedDate; just update view. But better to keep selection aligned:
-        // keep the same day number in the viewed month for usability
         selectedDate = toISODate(new Date(viewYear, viewMonth, day));
       }
     }
     render();
+    animateCalendar(delta);
   }
 
   function goToToday() {
@@ -541,6 +582,7 @@
     viewYear = today.getFullYear();
     viewMonth = today.getMonth();
     render();
+    animateCalendar(0);
   }
 
   function onAddTodo(e) {
@@ -551,16 +593,51 @@
       return;
     }
     const tasks = getTasksForDate(selectedDate).slice();
-    tasks.push({
+    const task = {
       id: uid(),
       text: text,
       done: false,
       createdAt: new Date().toISOString()
-    });
+    };
+    tasks.push(task);
     setTasksForDate(selectedDate, tasks);
     todoInput.value = '';
-    render();
+
+    // Render list incrementally so the new item can animate in.
+    renderCalendar();
+    renderOverview();
+    renderDaySummary();
+    emptyState.classList.remove('visible');
+    const el = createTaskElement(task);
+    el.classList.add('entering');
+    todoList.appendChild(el);
+    // trigger enter animation
+    requestAnimationFrame(() => {
+      el.classList.add('entered');
+    });
     todoInput.focus();
+  }
+
+  function renderDaySummary() {
+    const tasks = getTasksForDate(selectedDate);
+    const total = tasks.length;
+    const done = tasks.filter(t => t.done).length;
+    const open = total - done;
+    const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+
+    const rel = relativeDayLabel(selectedDate);
+    selectedDateLabel.textContent = rel === 'Today' ? 'Today' : formatShortDate(selectedDate);
+    selectedDateSub.textContent = formatLongDate(selectedDate);
+
+    dayCountNum.textContent = String(total);
+    dayCountNum.classList.remove('bump');
+    void dayCountNum.offsetWidth;
+    dayCountNum.classList.add('bump');
+
+    progressValue.textContent = percent + '%';
+    progressFill.style.width = percent + '%';
+    progressBar.setAttribute('aria-valuenow', String(percent));
+    progressNote.textContent = buildProgressNote(total, done, open);
   }
 
   function toggleTask(id) {
@@ -571,13 +648,47 @@
       return t;
     });
     setTasksForDate(selectedDate, tasks);
-    render();
+
+    // Update the single item in place for a smooth transition.
+    const item = todoList.querySelector('[data-id="' + cssEscape(id) + '"]');
+    const updated = tasks.find(t => t.id === id);
+    if (item && updated) {
+      item.classList.toggle('is-done', updated.done);
+      const check = item.querySelector('.task-check');
+      const meta = item.querySelector('.task-meta');
+      if (check) {
+        check.setAttribute('aria-checked', updated.done ? 'true' : 'false');
+        check.setAttribute('aria-label', updated.done ? 'Mark as not done' : 'Mark as done');
+        check.classList.remove('pop');
+        void check.offsetWidth;
+        check.classList.add('pop');
+      }
+      if (meta) meta.textContent = updated.done ? 'Completed' : 'Open';
+    }
+
+    renderDaySummary();
+    renderCalendar();
+    renderOverview();
   }
 
   function deleteTask(id) {
-    const tasks = getTasksForDate(selectedDate).filter(t => t.id !== id);
-    setTasksForDate(selectedDate, tasks);
-    render();
+    const item = todoList.querySelector('[data-id="' + cssEscape(id) + '"]');
+    const performDelete = () => {
+      const tasks = getTasksForDate(selectedDate).filter(t => t.id !== id);
+      setTasksForDate(selectedDate, tasks);
+      render();
+    };
+
+    if (item && !prefersReducedMotion()) {
+      item.classList.add('leaving');
+      item.addEventListener('animationend', performDelete, { once: true });
+      // fallback in case animationend doesn't fire
+      setTimeout(() => {
+        if (item.isConnected) performDelete();
+      }, 220);
+    } else {
+      performDelete();
+    }
   }
 
   // ---------- Keyboard navigation for calendar ----------
@@ -609,28 +720,74 @@
 
     const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + deltaDays);
     const nextStr = toISODate(next);
-    selectDate(nextStr);
-
-    // focus the new cell after render
-    requestAnimationFrame(() => {
-      const nextCell = calendarGrid.querySelector('[data-date="' + nextStr + '"]');
-      if (nextCell) nextCell.focus();
-    });
+    selectDate(nextStr, { focusCalendar: true });
   }
 
   // ---------- Export ----------
-  function exportMarkdown() {
+  async function exportMarkdown() {
     const md = buildMarkdownExport();
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const stamp = toISODate(new Date());
+    const filename = 'todo-export-' + stamp + '.md';
+
+    // Native Android (Capacitor): save to Downloads folder.
+    if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+      try {
+        await saveMarkdownNative(md, filename);
+        showToast('Saved to Downloads', filename);
+        return;
+      } catch (err) {
+        console.warn('Native export failed, falling back to browser download:', err);
+        // fall through to browser download
+      }
+    }
+
+    downloadBlob(md, filename, 'text/markdown;charset=utf-8');
+    showToast('Export ready', filename);
+  }
+
+  async function saveMarkdownNative(md, filename) {
+    const Plugins = window.Capacitor.Plugins || {};
+    const DownloadSaver = Plugins.DownloadSaver;
+    if (DownloadSaver) {
+      // Custom plugin writes directly to public Download/ via MediaStore (Android 10+).
+      const res = await DownloadSaver.saveToDownloads({ filename: filename, content: md });
+      return res;
+    }
+    throw new Error('DownloadSaver plugin not available');
+  }
+
+  function downloadBlob(content, filename, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const stamp = toISODate(new Date());
     a.href = url;
-    a.download = 'todo-export-' + stamp + '.md';
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  }
+
+  // ---------- Toast ----------
+  let toastTimer = null;
+  function showToast(title, message) {
+    let el = document.getElementById('toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'toast';
+      el.className = 'toast';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '<span class="toast-title"></span><span class="toast-msg"></span>';
+    el.querySelector('.toast-title').textContent = title;
+    el.querySelector('.toast-msg').textContent = message || '';
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.classList.remove('show'); }, 2600);
   }
 
   function buildMarkdownExport() {

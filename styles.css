@@ -74,6 +74,15 @@ body::after {
   z-index: 0;
 }
 
+/* Mobile / native app niceties */
+html, body {
+  overscroll-behavior-y: none;
+}
+
+button, input, .day-cell, .task-check, .task-delete, .activity-bar-wrap {
+  -webkit-tap-highlight-color: transparent;
+}
+
 img, svg {
   display: block;
 }
@@ -125,6 +134,10 @@ ul {
   max-width: 1280px;
   margin: 0 auto;
   padding: 40px 28px 48px;
+  padding-top: calc(40px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(28px + env(safe-area-inset-left, 0px));
+  padding-right: calc(28px + env(safe-area-inset-right, 0px));
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -1024,6 +1037,128 @@ ul {
 }
 
 /* ===========================================
+   Toast (export feedback)
+   =========================================== */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(16px);
+  background: #3F3834;
+  color: #FAF6F1;
+  padding: 14px 18px;
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(61, 54, 50, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 220px;
+  max-width: min(560px, calc(100vw - 32px));
+  z-index: 200;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.toast-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #FAF6F1;
+}
+.toast-msg {
+  font-size: 0.74rem;
+  color: #D8D0C8;
+  word-break: break-word;
+}
+
+/* ===========================================
+   Animations (subtle, purposeful)
+   =========================================== */
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes monthSlideLeft {
+  from { opacity: 0.4; transform: translateX(10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes monthSlideRight {
+  from { opacity: 0.4; transform: translateX(-10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes taskEnter {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes taskLeave {
+  from { opacity: 1; transform: translateX(0); max-height: 80px; margin-bottom: 0; }
+  to   { opacity: 0; transform: translateX(12px); max-height: 0; margin-bottom: -8px; padding-top: 0; padding-bottom: 0; border-width: 0; }
+}
+@keyframes checkPop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@keyframes softBump {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+.calendar-grid.month-enter-left {
+  animation: monthSlideLeft 220ms ease-out;
+}
+.calendar-grid.month-enter-right {
+  animation: monthSlideRight 220ms ease-out;
+}
+
+.todo-item.entering {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+}
+.todo-item.entering.entered {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 220ms ease, transform 220ms ease, background-color var(--transition), border-color var(--transition);
+}
+
+.todo-item.leaving {
+  animation: taskLeave 180ms ease-in forwards;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.task-check.pop {
+  animation: checkPop 220ms ease;
+}
+
+.day-count-num.bump {
+  animation: softBump 260ms ease;
+}
+
+/* Smooth task visual state change */
+.task-text {
+  transition: color 200ms ease, opacity 200ms ease;
+}
+.todo-item {
+  transition: background-color var(--transition), border-color var(--transition), opacity 200ms ease, transform 200ms ease;
+}
+
+/* Panel entrance for a calm page load */
+.panel {
+  animation: fadeSlideIn 320ms ease-out both;
+}
+.layout .panel:nth-child(2) {
+  animation-delay: 40ms;
+}
+.overview-panel {
+  animation-delay: 80ms;
+}
+
+/* ===========================================
    Responsive
    =========================================== */
 @media (max-width: 1120px) {
@@ -1080,6 +1215,10 @@ ul {
 @media (max-width: 600px) {
   .page {
     padding: 22px 16px 32px;
+    padding-top: calc(22px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+    padding-left: calc(16px + env(safe-area-inset-left, 0px));
+    padding-right: calc(16px + env(safe-area-inset-right, 0px));
   }
   .site-header {
     flex-direction: column;
@@ -1132,6 +1271,25 @@ ul {
   }
   .btn-primary {
     width: 100%;
+    min-height: 48px;
+  }
+  .todo-input {
+    min-height: 48px;
+    font-size: 16px; /* prevents iOS/Android focus zoom and feels right on mobile */
+  }
+  .task-check {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+  }
+  .task-delete {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+  }
+  .icon-btn {
+    width: 42px;
+    height: 42px;
   }
   .overview-stats {
     gap: 24px;
@@ -1163,8 +1321,8 @@ ul {
     gap: 2px;
   }
   .day-cell {
-    min-height: 40px;
-    font-size: 0.8rem;
+    min-height: 44px;
+    font-size: 0.82rem;
     padding: 4px 2px;
   }
   .day-markers {
@@ -1175,14 +1333,18 @@ ul {
     height: 4px;
   }
   .todo-item {
-    padding: 12px 10px;
-    gap: 10px;
+    padding: 14px 12px;
+    gap: 12px;
   }
   .activity-bar-label {
     display: none;
   }
   .activity-chart {
     padding-top: 8px;
+  }
+  .overview-stats {
+    gap: 18px;
+    flex-wrap: wrap;
   }
 }
 
