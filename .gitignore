@@ -16,3 +16,12 @@ out/
 .DS_Store
 Thumbs.db
 *.log
+
+# Capacitor web bundle & APK artifacts
+www/
+build-apk/
+*.apk
+
+# Gradle / Android SDK caches
+.gradle/
+.android/

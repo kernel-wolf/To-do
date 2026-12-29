@@ -1,0 +1,10 @@
+{
+  "appId": "com.personal.todo",
+  "appName": "Todo",
+  "webDir": "www",
+  "backgroundColor": "#FAF6F1",
+  "android": {
+    "backgroundColor": "#FAF6F1",
+    "allowBackup": true
+  }
+}

@@ -311,8 +311,8 @@
       }
       cell.appendChild(markers);
 
-      cell.addEventListener('click', () => {
-        selectDate(dateStr, { scrollToTasks: true });
+      cell.addEventListener('click', (ev) => {
+        selectDate(dateStr, { scrollToTasks: true, focusCalendar: ev.detail === 0 });
       });
 
       calendarGrid.appendChild(cell);
@@ -700,10 +700,9 @@
     if (!current) return;
 
     if (key === 'Enter' || key === ' ') {
-      // default button behavior handles click; but be explicit
       e.preventDefault();
       const date = current.dataset.date;
-      if (date) selectDate(date);
+      if (date) selectDate(date, { focusCalendar: true });
       return;
     }
 
