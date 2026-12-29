@@ -59,7 +59,7 @@ Data is stored locally inside the app, so uninstalling the app deletes the store
 
 - `index.html`, `styles.css`, `app.js` — the app itself
 - `capacitor.config.json` — Capacitor config (appId `com.personal.todo`, webDir `www`)
-- `android/` — generated native Android project (commit includes the warm app icon and `DownloadSaver` plugin registration)
+- `android/` — generated native Android project (commit includes the Google Tasks–style app icon and `DownloadSaver` plugin registration)
 - `plugins-src/DownloadSaver.java` — native plugin source (copied into `android/app/src/main/java/com/personal/todo/` if `android/` is regenerated)
 - `scripts/prepare-web.js` — copies `index.html`, `styles.css`, `app.js` into `www/`
 - `scripts/build-apk.js` — runs Gradle `assembleDebug` and copies `Todo.apk` to `build-apk/`

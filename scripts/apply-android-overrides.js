@@ -43,7 +43,7 @@ fs.writeFileSync(path.join(valuesDir, 'colors.xml'), `<?xml version="1.0" encodi
 
 fs.writeFileSync(path.join(valuesDir, 'ic_launcher_background.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FAF6F1</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
 </resources>
 `);
 
