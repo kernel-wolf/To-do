@@ -35,8 +35,12 @@ npm run build:apk
 `npm run build:apk` copies the finished debug APK to:
 
 ```
-build-apk/Todo.apk
+/work/todo/build-apk/Todo.apk
 ```
+
+(Ready to upload right now: `build-apk/Todo.apk`, ~3.8 MB.)
+
+If you ever regenerate `android/` from scratch, run `node scripts/apply-android-overrides.js` afterwards to restore the `DownloadSaver` plugin registration and warm theme. Keep `.android/debug.keystore` intact — it is the signing key, and keeping it ensures future APKs can update over your installed app without uninstalling.
 
 ### Install on your phone
 
